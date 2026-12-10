@@ -1,7 +1,7 @@
 {
   "id": "markmap-preview",
   "name": "Markmap Preview",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.7.2",
   "description": "Preview the current Markdown note as an interactive Markmap.",
   "author": "Airmour",
