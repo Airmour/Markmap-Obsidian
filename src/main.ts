@@ -80,6 +80,7 @@ class MarkmapPreviewView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.contentRevision += 1;
     if (this.debounceTimer !== undefined) {
       window.clearTimeout(this.debounceTimer);
     }
@@ -95,13 +96,21 @@ class MarkmapPreviewView extends ItemView {
     state: MarkmapViewState,
     result: Parameters<ItemView['setState']>[1],
   ): Promise<void> {
+    const revision = ++this.contentRevision;
     await super.setState(state, result);
+    if (revision !== this.contentRevision) return;
     if (state.filePath) {
       if (state.filePath !== this.filePath) this.hasFitted = false;
       this.filePath = state.filePath;
       const file = this.app.vault.getAbstractFileByPath(state.filePath);
       if (file instanceof TFile) {
-        this.updateMarkdown(await this.app.vault.cachedRead(file));
+        const markdown = await this.app.vault.cachedRead(file);
+        if (
+          this.filePath === file.path &&
+          this.contentRevision === revision
+        ) {
+          this.updateMarkdown(markdown);
+        }
       }
     }
   }
@@ -208,10 +217,24 @@ export default class MarkmapPlugin extends Plugin {
       },
     });
 
-    this.app.workspace.onLayoutReady(() => this.syncMarkdownViewActions());
+    this.app.workspace.onLayoutReady(() => {
+      this.syncMarkdownViewActions();
+      this.syncActiveMarkdownPreview();
+    });
     this.registerEvent(
       this.app.workspace.on('layout-change', () =>
         this.syncMarkdownViewActions(),
+      ),
+    );
+
+    this.registerEvent(
+      this.app.workspace.on('file-open', () =>
+        this.syncActiveMarkdownPreview(),
+      ),
+    );
+    this.registerEvent(
+      this.app.workspace.on('active-leaf-change', () =>
+        this.syncActiveMarkdownPreview(),
       ),
     );
 
@@ -258,6 +281,16 @@ export default class MarkmapPlugin extends Plugin {
     this.markdownViewActions.clear();
   }
 
+  private syncActiveMarkdownPreview(): void {
+    const markdownView =
+      this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!markdownView?.file) return;
+
+    const filePath = markdownView.file.path;
+    const markdown = markdownView.editor.getValue();
+    this.forEachPreview((view) => view.setSource(filePath, markdown));
+  }
+
   private syncMarkdownViewActions(): void {
     const markdownViews = new Set(
       this.app.workspace
@@ -302,7 +335,11 @@ export default class MarkmapPlugin extends Plugin {
     });
     await this.app.workspace.revealLeaf(leaf);
 
-    if (leaf.view instanceof MarkmapPreviewView) {
+    if (
+      leaf.view instanceof MarkmapPreviewView &&
+      leaf.view.getState().filePath === file.path &&
+      markdownView.file?.path === file.path
+    ) {
       leaf.view.setSource(file.path, markdownView.editor.getValue());
     }
   }

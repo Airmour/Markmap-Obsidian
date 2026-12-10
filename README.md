@@ -2,14 +2,14 @@
 
 Preview your Markdown notes as interactive Markmap mind maps in a separate Obsidian pane. Your notes are not modified.
 
-Open a Markdown note and click the tree icon in its toolbar, or run **Open as Markmap** from the command palette. The preview updates as you edit and supports panning, zooming, and folding nodes. This plugin is available on Obsidian desktop and requires Obsidian 1.7.2 or later.
+Open a Markdown note and click the tree icon in its toolbar, or run **Open as Markmap** from the command palette. The preview follows the active Markdown note when you switch files or tabs, updates as you edit, and supports panning, zooming, and folding nodes. This plugin is available on Obsidian desktop and requires Obsidian 1.7.2 or later.
 
 Obsidian 桌面端插件：将当前 Markdown 笔记预览为可交互的 Markmap 思维导图。预览使用独立视图，不会修改笔记内容。
 
 ## 当前功能
 
 - 在 Markdown 笔记的视图工具栏中点击树形图标，或从命令面板运行 **Open as Markmap**，在右侧打开当前笔记的导图。
-- 编辑笔记时实时更新预览；也会同步已保存的外部文件修改。
+- 切换文件或笔记标签页时，已打开的导图自动跟随当前 Markdown 笔记；编辑时实时更新预览，也会同步已保存的外部文件修改。
 - 使用 Markmap 解析标题和列表结构；支持拖动平移、滚轮缩放和节点折叠/展开。
 - 预览工具栏提供放大、缩小、适应视图、展开全部和折叠全部操作。
 - Markmap 树形图标在笔记工具栏和预览标签栏中均顺时针旋转 90°。
@@ -44,6 +44,7 @@ Obsidian 桌面端插件：将当前 Markdown 笔记预览为可交互的 Markma
 ## 检查与生产构建
 
 ```sh
+npm test
 npm run typecheck
 npm run build
 ```
