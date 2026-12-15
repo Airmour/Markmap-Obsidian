@@ -31,6 +31,63 @@ class Plugin {
   addCommand() {}
 }
 
+class MockMarkmap {
+  constructor(svg, options) {
+    this.svg = svg;
+    this.options = options ? { ...options } : options;
+    this.setOptionsCalls = [];
+  }
+  setOptions(options) {
+    const normalized = options ? { ...options } : options;
+    this.options = normalized;
+    this.setOptionsCalls.push(normalized);
+  }
+  setTree(tree) {
+    this.tree = tree;
+  }
+  fit() {}
+  destroy() {}
+}
+
+function createDocument(classes = []) {
+  const classSet = new Set(classes);
+  return {
+    body: {
+      classList: {
+        add: (...names) => names.forEach((name) => classSet.add(name)),
+        remove: (...names) => names.forEach((name) => classSet.delete(name)),
+        contains: (name) => classSet.has(name),
+      },
+    },
+  };
+}
+
+function createElement(ownerDocument) {
+  return {
+    ownerDocument,
+    text: '',
+    empty() {},
+    addClass() {},
+    setAttribute() {},
+    addEventListener() {},
+    setText(text) {
+      this.text = text;
+    },
+    createDiv() {
+      return createElement(ownerDocument);
+    },
+    createSpan() {
+      return createElement(ownerDocument);
+    },
+    createEl() {
+      return createElement(ownerDocument);
+    },
+    createSvg() {
+      return createElement(ownerDocument);
+    },
+  };
+}
+
 const bundle = await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -49,7 +106,7 @@ vm.runInNewContext(bundle.outputFiles[0].text, {
       return { ItemView, MarkdownView, Plugin, TFile, Notice: class {} };
     }
     if (name === '@markmap/parse') return { parse: (text) => ({ root: text }) };
-    if (name === '@markmap/view') return { Markmap: class {} };
+    if (name === '@markmap/view') return { Markmap: MockMarkmap };
     throw new Error(`Unexpected dependency: ${name}`);
   },
 });
@@ -91,8 +148,15 @@ async function setup() {
     previews.push({ view });
     return view;
   }
+  async function openPreview(ownerDocument = createDocument()) {
+    const view = plugin.createPreview({ app });
+    view.contentEl = createElement(ownerDocument);
+    previews.push({ view });
+    await view.onOpen();
+    return view;
+  }
   return { app, workspace, plugin, events, vaultEvents, previews, addPreview,
-    ready: () => ready() };
+    openPreview, ready: () => ready() };
 }
 
 function deferred() {
@@ -257,4 +321,58 @@ test('switching files while the preview is being revealed preserves the latest s
   await opening;
   assert.equal(preview.getState().filePath, 'B.md');
   assert.equal(preview.rendered, '# B');
+});
+
+test('onOpen initializes Markmap with the active Obsidian color scheme', async () => {
+  const { openPreview } = await setup();
+  const darkPreview = await openPreview(createDocument(['theme-dark']));
+  const lightPreview = await openPreview(createDocument());
+  assert.equal(darkPreview.map.options?.colorScheme, 'dark');
+  assert.equal(lightPreview.map.options?.colorScheme, 'light');
+});
+
+test('css-change updates colorScheme on every open preview when theme-dark toggles', async () => {
+  const { events, openPreview } = await setup();
+  const doc = createDocument();
+  const previews = [await openPreview(doc), await openPreview(doc)];
+  assert.equal(events.has('css-change'), true);
+
+  doc.body.classList.add('theme-dark');
+  events.get('css-change')();
+  for (const preview of previews) {
+    assert.deepEqual(
+      preview.map.setOptionsCalls.map((call) => call.colorScheme),
+      ['dark'],
+    );
+  }
+
+  doc.body.classList.remove('theme-dark');
+  events.get('css-change')();
+  for (const preview of previews) {
+    assert.deepEqual(
+      preview.map.setOptionsCalls.map((call) => call.colorScheme),
+      ['dark', 'light'],
+    );
+  }
+});
+
+test('css-change skips setOptions when the color scheme has not changed', async () => {
+  const { events, openPreview } = await setup();
+  const doc = createDocument(['theme-dark']);
+  const preview = await openPreview(doc);
+
+  doc.body.classList.add('custom-snippet-active');
+  events.get('css-change')();
+  assert.deepEqual(
+    preview.map.setOptionsCalls.map((call) => call.colorScheme),
+    [],
+  );
+
+  doc.body.classList.remove('theme-dark');
+  events.get('css-change')();
+  events.get('css-change')();
+  assert.deepEqual(
+    preview.map.setOptionsCalls.map((call) => call.colorScheme),
+    ['light'],
+  );
 });

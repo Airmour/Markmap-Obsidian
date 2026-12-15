@@ -56,3 +56,9 @@
   height: 100%;
   width: 100%;
 }
+
+.markmap-preview__canvas svg.markmap {
+  --mm-text: var(--text-normal);
+  --mm-bg: var(--background-primary);
+  --mm-toggle-bg: var(--background-primary);
+}
