@@ -11,6 +11,8 @@ import { Markmap } from '@markmap/view';
 
 const VIEW_TYPE_MARKMAP = 'markmap-preview';
 
+type MarkmapColorScheme = 'dark' | 'light';
+
 interface MarkmapViewState extends Record<string, unknown> {
   filePath?: string;
 }
@@ -21,6 +23,7 @@ class MarkmapPreviewView extends ItemView {
   private map?: Markmap;
   private svg?: SVGSVGElement;
   private statusEl?: HTMLElement;
+  private colorScheme?: MarkmapColorScheme;
   private debounceTimer?: number;
   private contentRevision = 0;
   private hasFitted = false;
@@ -75,7 +78,8 @@ class MarkmapPreviewView extends ItemView {
       attr: { width: '100%', height: '100%' },
     });
 
-    this.map = new Markmap(this.svg);
+    this.colorScheme = this.resolveColorScheme();
+    this.map = new Markmap(this.svg, { colorScheme: this.colorScheme });
     this.render();
   }
 
@@ -86,6 +90,7 @@ class MarkmapPreviewView extends ItemView {
     }
     this.map?.destroy();
     this.map = undefined;
+    this.colorScheme = undefined;
   }
 
   getState(): MarkmapViewState {
@@ -150,6 +155,21 @@ class MarkmapPreviewView extends ItemView {
       return;
     }
     this.updateSource(filePath, markdown);
+  }
+
+  syncColorScheme(): void {
+    if (!this.map) return;
+    const nextColorScheme = this.resolveColorScheme();
+    if (nextColorScheme === this.colorScheme) return;
+    this.colorScheme = nextColorScheme;
+    this.map.setOptions({ colorScheme: nextColorScheme });
+  }
+
+  private resolveColorScheme(): MarkmapColorScheme {
+    const body =
+      this.contentEl?.ownerDocument?.body ??
+      (typeof document !== 'undefined' ? document.body : undefined);
+    return body?.classList.contains('theme-dark') ? 'dark' : 'light';
   }
 
   private updateMarkdown(markdown: string): void {
@@ -224,6 +244,11 @@ export default class MarkmapPlugin extends Plugin {
     this.registerEvent(
       this.app.workspace.on('layout-change', () =>
         this.syncMarkdownViewActions(),
+      ),
+    );
+    this.registerEvent(
+      this.app.workspace.on('css-change', () =>
+        this.forEachPreview((view) => view.syncColorScheme()),
       ),
     );
 
